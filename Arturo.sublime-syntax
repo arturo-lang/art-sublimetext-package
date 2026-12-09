@@ -1,188 +1,235 @@
 %YAML 1.2
 ---
+# Arturo - https://arturo-lang.io
+name: Arturo
 file_extensions:
   - art
+first_line_match: '^#!.*\barturo\b'
 scope: source.arturo
+
+variables:
+  ident: '[\p{L}_][\p{L}\p{N}_]*'
+  symbolchars: '[~!@#$%^&*\-=+<>/|?\\]'
+
 contexts:
-    ########################
-    # MAIN
-    ########################
+  main:
+    - include: comments
+    - include: strings
+    - include: chars-and-literals
+    - include: numbers
+    - include: words
+    - include: operators
+    - include: brackets
 
-    main:
-        ## COMMENTS
+  comments:
+    - match: '^\s*(#!).*$\n?'
+      scope: comment.line.shebang.arturo
+      captures:
+        1: punctuation.definition.comment.arturo
+    - match: ';'
+      scope: punctuation.definition.comment.arturo
+      push:
+        - meta_scope: comment.line.semicolon.arturo
+        - match: $\n?
+          pop: true
 
-        # She-bang line
-        - match: '#!'
-          scope: punctuation.definition.comment.arturo
-          push: line_comment
-
-        # Single-line comments
-        - match: ;
-          scope: punctuation.definition.comment.arturo
-          push: line_comment
-
-        ### STRINGS
-
-        # Double-quoted string literals
+  strings:
+    # «« safe strings »»
+    - match: '««'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.quoted.other.arturo
+        - match: '»»'
+          scope: punctuation.definition.string.end.arturo
+          pop: true
+    # « full-line strings
+    - match: '«'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.unquoted.arturo
+        - match: $
+          pop: true
+    # "strings"
+    - match: '"'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.quoted.double.arturo
+        - match: '\\(?:x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|.)'
+          scope: constant.character.escape.arturo
         - match: '"'
-          scope: string.quoted.double.arturo
-          push: double_quoted_string
-
-        # FullLine strings
-        - match: «
-          scope: keyword.operator.arturo
-          push: fullline_string
-
-        # Curly strings
-        - match: '{'
-          scope: text.plain.arturo
-          push: curly_string
-
-        # Triple-dash strings
-        - match: '---'
-          scope: string.quoted.double.arturo
-          push: triple_dash_string
-
-        ### LITERALS
-
-        # numbers
-        - match: '[0-9]+(\.[0-9]+)?'
-          scope: text.plain.arturo
-
-        # characters
-        - match: '`.`'
-          scope: string.quoted.double.arturo
-
-        # boolean
-        - match: 'true|false'
-          scope: constant.language.arturo
-
-        # null
-        - match: 'null'
-          scope: constant.language.arturo
-
-        ### SYMBOLS
-
-        # syntactic sugar
-        - match: '(->|=>|\|)'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
-
-        # operators
-        - match: '@|#|\+|\||\*|\$|\-|\%|\/|\.\.|\^|~|=|<|>|\\|\-\-\-'
-          scope: keyword.operator.arturo
-
-        ### LABELS
-
-        # attributes
-        - match: '\.([\w]+\b\??:?)'
-          scope: text.plain.arturo
-
-        # label
-        - match: '([\w]+\b\??:)'
-          scope: entity.name.arturo
-
-    ########################
-    # SUBSCOPES
-    ########################
-
-    line_comment:
-      - meta_scope: comment.line.arturo
-      - match: $
-        pop: true
-
-    double_quoted_string:
-      - meta_include_prototype: false
-      - meta_scope: string.quoted.double.arturo
-      - match: '\\.'
-        scope: constant.character.escape.arturo
-      - match: '\|'
-        scope: markup.heading.arturo punctuation.definition.heading.arturo
-        push:
-        - clear_scopes: true
-        - meta_scope: source.arturo
-        - match: '\|'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
+          scope: punctuation.definition.string.end.arturo
           pop: true
-        - include: 'main'
-      - match: '"'
-        scope: string.quoted.double.arturo
-        pop: true
-      - include: escaped
-
-    fullline_string:
-      - meta_scope: markup.heading.arturo
-      - match: $
-        pop: true
-
-    curly_string:
-      - meta_include_prototype: false
-      - meta_scope: text.plain.arturo
-      - match: '\\.'
-        scope: constant.character.escape.arturo
-      - match: '\|'
-        scope: markup.heading.arturo punctuation.definition.heading.arturo
-        push:
-        - clear_scopes: true
-        - meta_scope: source.arturo
-        - match: '\|'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
+        - match: $\n?
+          scope: invalid.illegal.unterminated-string.arturo
           pop: true
-        - include: 'main'
-
-      - match: '!html'
-        scope: markup.heading.arturo punctuation.definition.heading.arturo
-        push: Packages/HTML/HTML.sublime-syntax
-        with_prototype:
-        - match: '\|'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
-          push:
-          - clear_scopes: true
-          - meta_scope: source.arturo
-          - match: '\|'
-            scope: markup.heading.arturo punctuation.definition.heading.arturo
-            pop: true
-          - include: 'main'
-        - match: 'html!'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
+    # {!css embedded code}
+    - match: '\{!css:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:source.css
+      embed_scope: meta.embedded.block.css.arturo source.css
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {!html embedded code}
+    - match: '\{!html:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:text.html.basic
+      embed_scope: meta.embedded.block.html.arturo text.html.basic
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {!js embedded code}
+    - match: '\{!js:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:source.js
+      embed_scope: meta.embedded.block.js.arturo source.js
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {!md embedded code}
+    - match: '\{!md:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:text.html.markdown
+      embed_scope: meta.embedded.block.md.arturo text.html.markdown
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {!sql embedded code}
+    - match: '\{!sql:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:source.sql
+      embed_scope: meta.embedded.block.sql.arturo source.sql
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {!sh embedded code}
+    - match: '\{!sh:?'
+      scope: punctuation.definition.string.begin.arturo
+      embed: scope:source.shell
+      embed_scope: meta.embedded.block.sh.arturo source.shell
+      escape: ':?\}'
+      escape_captures:
+        0: punctuation.definition.string.end.arturo
+    # {:verbatim strings:}
+    - match: '\{:'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.quoted.other.verbatim.arturo
+        - match: ':\}'
+          scope: punctuation.definition.string.end.arturo
           pop: true
-
-      - match: '!latex'
-        scope: markup.heading.arturo punctuation.definition.heading.arturo
-        push: Packages/LaTeX/TeX.sublime-syntax
-        with_prototype:
-        - match: '\|'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
-          push:
-          - clear_scopes: true
-          - meta_scope: source.arturo
-          - match: '\|'
-            scope: markup.heading.arturo punctuation.definition.heading.arturo
-            pop: true
-          - include: 'main'
-        - match: 'latex!'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
+    # {/regexes/ims}
+    - match: '\{/'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.regexp.arturo
+        - match: '\\/'
+          scope: constant.character.escape.arturo
+        - match: '/[ims]*\}'
+          scope: punctuation.definition.string.end.arturo
           pop: true
+    # {curly strings} (& nested curlies)
+    - match: '\{'
+      scope: punctuation.definition.string.begin.arturo
+      push: curly-string
+    # --- strings (till the end of the file)
+    - match: '(?<![-<])-{3,}'
+      scope: punctuation.definition.string.begin.arturo
+      push:
+        - meta_scope: string.unquoted.block.arturo
 
-      - match: '}'
-        scope: text.plain.arturo
-        pop: true
-      - include: escaped
+  curly-string:
+    - meta_scope: string.quoted.other.curly.arturo
+    - match: '\{'
+      push: curly-string-nested
+    - match: '\}'
+      scope: punctuation.definition.string.end.arturo
+      pop: true
 
-    triple_dash_string:
-      - meta_include_prototype: false
-      - meta_scope: string.quoted.double.arturo
-      - match: '\\.'
-        scope: constant.character.escape.arturo
-      - match: '\|'
-        scope: markup.heading.arturo punctuation.definition.heading.arturo
-        push:
-        - clear_scopes: true
-        - meta_scope: source.arturo
-        - match: '\|'
-          scope: markup.heading.arturo punctuation.definition.heading.arturo
-          pop: true
-        - include: 'main'
-      - match: '---'
-        scope: string.quoted.double.arturo
-        pop: true
-      - include: escaped
+  curly-string-nested:
+    - match: '\{'
+      push: curly-string-nested
+    - match: '\}'
+      pop: true
+
+  chars-and-literals:
+    # 'c' (chars)
+    - match: '''(?:(\\(?:x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{4}|.))|[^''\\])'''
+      scope: constant.character.arturo
+      captures:
+        1: constant.character.escape.arturo
+    # 'literals (& 'path\literals)
+    - match: '''{{ident}}\??(?:\\(?:{{ident}}|\d+))*'
+      scope: constant.other.symbol.arturo
+    # '+ (symbol literals)
+    - match: '''{{symbolchars}}+'
+      scope: constant.other.symbol.arturo
+
+  numbers:
+    - match: '\b0x[0-9A-Fa-f]+\b'
+      scope: constant.numeric.integer.hexadecimal.arturo
+    - match: '\b0b[01]+\b'
+      scope: constant.numeric.integer.binary.arturo
+    - match: '\b0o[0-7]+\b'
+      scope: constant.numeric.integer.octal.arturo
+    # versions
+    - match: '\b\d+\.\d+\.\d+(?:[+-][\w.+-]*)?'
+      scope: constant.numeric.version.arturo
+    # quantities (e.g. 3`m, 1.5`km/h)
+    - match: '\b(\d+(?:\.\d+|:\d+)?)(`[\w./]+)'
+      captures:
+        1: constant.numeric.arturo
+        2: constant.other.unit.arturo
+    # rationals
+    - match: '\b\d+:\d+\b'
+      scope: constant.numeric.rational.arturo
+    # floats & integers
+    - match: '\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b'
+      scope: constant.numeric.arturo
+
+  words:
+    # :types
+    - match: ':{{ident}}'
+      scope: storage.type.arturo
+    # #colors
+    - match: '#[\p{L}\p{N}]+'
+      scope: constant.other.color.arturo
+    # `units
+    - match: '`[\w./]+'
+      scope: constant.other.unit.arturo
+    # .attributes (& .attribute: labels)
+    - match: '(?<![.\w])\.{{ident}}\??:?'
+      scope: entity.other.attribute-name.arturo
+    # labels
+    - match: '{{ident}}\??:(?![:=])'
+      scope: entity.name.label.arturo
+    # builtin predicates
+    - match: '(?<![\\\w])(?:absolute|acceleration|action|all|and|angle|angularVelocity|any|area|areaDensity|ascii|attr|attribute|attributeLabel|between|binary|block|bytecode|capacitance|char|charge|color|complex|conductance|conforms|contains|currency|current|currentDensity|database|dataTransferRate|date|defined|density|dictionary|directory|disjoint|elastance|electricField|electricityPrice|empty|energy|entropy|equal|error|errorKind|even|every|exists|failed|false|file|finished|floating|force|frequency|friday|function|future|greater|greaterOrEqual|heatFlux|hidden|illuminance|in|inductance|infinite|information|inline|integer|intersect|is|jerk|key|kinematicViscosity|label|leap|length|less|lessOrEqual|literal|logical|lower|luminosity|luminousFlux|magneticFieldStrength|magneticFlux|magneticFluxDensity|mass|massFlowRate|match|method|molarConcentration|moleFlowRate|momentofInertia|momentum|monday|nand|negative|nor|not|notEqual|null|numeric|object|odd|one|or|past|path|pathLabel|pathLiteral|permeability|permittivity|pointer|positive|potential|power|prefix|pressure|prime|quantity|radiation|radiationExposure|range|rational|regex|resistance|resistivity|salary|same|saturday|send|set|snap|socket|solidAngle|some|sorted|specificVolume|speed|standalone|store|string|subset|substance|suffix|sunday|superset|superuser|surfaceTension|symbol|symbolLiteral|symlink|temperature|thermalConductivity|thermalInsulance|throws|thursday|time|today|true|tuesday|type|unit|unitless|upper|version|viscosity|volume|volumetricFlow|waveNumber|wednesday|whitespace|word|xnor|xor|zero)\?(?![:\w])'
+      scope: support.function.predicate.arturo
+    # builtin functions
+    - match: '(?<![\\\w])(?:abs|absolute|accept|acos|acosh|acsec|acsech|actan|actanh|add|after|alert|alias|allocate|alphabet|and|angle|append|arg|args|arity|arrange|array|asec|asech|asin|asinh|atan|atan2|atanh|attr|attrs|average|before|benchmark|blend|break|browse|call|callback|cancel|capitalize|case|cd|ceil|channel|chop|chunk|clamp|clear|clip|cluster|coalesce|collect|color|combine|compare|compress|config|conj|connect|constructor|continue|convert|copy|cos|cosh|couple|crc|csec|csech|ctan|ctanh|cursor|darken|dec|decode|decompress|decouple|decrypt|define|delete|denominator|desaturate|deviation|dialog|dictionary|difference|digest|digits|discard|disconnect|div|divmod|do|download|drop|dup|emit|empty|encode|encrypt|ensure|enumerate|env|escape|eval|event|execute|exit|exp|export|express|extend|extract|factorial|factors|fdiv|filter|first|flatten|floor|fold|foreign|function|gamma|gather|gcd|get|goto|grayscale|hash|hypot|if|import|in|inc|indent|index|info|input|insert|inspect|intersection|invert|is|jaro|join|keys|kurtosis|last|lcm|let|levenshtein|lighten|list|listen|ln|log|loop|lower|mail|map|match|max|maximum|median|method|methods|min|minimum|mod|module|move|mul|nand|neg|new|nor|normalize|not|now|numerator|off|on|or|outdent|pad|palette|panic|parse|path|pause|permissions|permutate|plug|pop|popup|pow|powerset|powmod|prepend|print|prints|process|product|property|query|random|range|read|receive|reciprocal|relative|release|remove|rename|render|repeat|replace|request|return|reverse|rotate|round|sample|saturate|scalar|script|sec|sech|select|send|serve|set|shl|shr|shuffle|sign|sin|sinh|size|skewness|slice|sort|sortable|specify|spin|split|sqrt|squeeze|stack|store|strip|sub|sum|switch|symbols|symlink|sys|take|tally|tan|tanh|terminal|terminate|throw|timestamp|to|transaction|translate|truncate|try|type|unclip|unescape|union|unique|units|unless|unplug|unset|unstack|until|unzip|upper|using|values|var|variance|volume|wait|webview|when|while|with|wordwrap|write|xnor|xor|zip)(?![:?\w])'
+      scope: support.function.builtin.arturo
+    # builtin constants
+    - match: '(?<![\\\w])(?:alphaParticleMass|angstromStar|any|arithmeticError|assertionError|atomicMass|avogadroConstant|bohrRadius|boltzmannConstant|classicalElectronRadius|conductanceQuantum|conversionError|databaseError|deuteronMass|electronCharge|electronMass|electronMassEnergy|epsilon|false|gravitationalConstant|hartreeEnergy|helionMass|impedanceOfVacuum|indexError|infinite|inverseConductanceQuantum|josephsonConstant|libraryError|magneticFluxQuantum|maybe|molarGasConstant|muonMass|nameError|networkError|neutronMass|null|packageError|parseError|pi|planckConstant|planckLength|planckMass|planckTemperature|planckTime|protonMass|protonMassEnergy|reducedPlanckConstant|runtimeError|rydbergConstant|speedOfLight|standardGasVolume|standardPressure|standardTemperature|syntaxError|systemError|tau|tauMass|thomsonCrossSection|tritonMass|true|typeError|uiError|vacuumPermeability|vacuumPermittivity|valueError|vmError|vonKlitzingConstant|window)(?![:?\w])'
+      scope: constant.language.arturo
+    # other words
+    - match: '{{ident}}\??'
+      scope: variable.other.arturo
+
+  operators:
+    - match: '\->|=>|::|\||!'
+      scope: keyword.control.arturo
+    - match: '\#\#\#\#\#\#|<<=>>|<<\->>|>>\-<<|\#\#\#\#\#|<\-\->|<==>|\#\#\#\#|<=>|<<=|=>>|<\->|<<\-|\->>|>\-<|\-<<|>>\-|<<<|>>>|<\-\-|\-\->|<==|==>|<\~>|<\|>|\#\#\#|\.\.\.|<=|<\-|\-<|>\-|<<|>>|<\~|\~>|\|>|<\||=<|>=|<>|<:|\-:|>:|!!|\?\?|\#\#|\*\*|\-\-|==|=\~|\+\+|/%|//|\\\\|/\\|\\/|\|\-|\|=|\.\.|\./|:=|\|\||\~|_|@|\#|\$|%|\^|\&|\*|\-|=|\+|<|>|/|\\|:|ø|∅|∞|∑|∏|∩|∪|⊂|⊃|⊆|⊇|∈|∉|∧|∨|⊻|⊼|¬'
+      scope: keyword.operator.arturo
+    - match: '\?'
+      scope: keyword.operator.arturo
+
+  brackets:
+    - match: '\['
+      scope: punctuation.section.block.begin.arturo
+    - match: '\]'
+      scope: punctuation.section.block.end.arturo
+    - match: '\('
+      scope: punctuation.section.group.begin.arturo
+    - match: '\)'
+      scope: punctuation.section.group.end.arturo
